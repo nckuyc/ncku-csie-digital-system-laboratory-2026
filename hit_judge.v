@@ -1,0 +1,163 @@
+module hit_judge #(
+	parameter miss_len = 160,//unit in tim
+	parameter good_len = 100,
+	parameter perfect_len = 50
+)
+(
+	input wire [3:0]  hit_event,
+	input wire [31:0] hit_tim,
+	input wire mode,
+	input wire [9:0] sheet,
+	input wire f_clk,
+	input wire clk,
+	input wire rst,
+	output reg [11:0] hit_result,
+	output reg [47:0] cur_pos
+);
+	reg [2:0] pro_cnt;
+	reg [2:0] i;
+	reg start_loop = 0;
+	wire [31:0] cp;
+	wire [11:0] len;
+	wire wait_loading;
+	reg request;
+	reg clk_pos;
+	read_lane_info reader(f_clk,rst,request,sheet,i,cur_pos,cp,len,wait_loading);
+	always @(posedge f_clk or negedge rst)begin
+		if (~rst)begin
+			i <= 0;
+			start_loop <= 0;
+			request <= 0;
+			hit_result <= 12'd0;
+			cur_pos <= 48'd0;
+			pro_cnt <= 2'd0;
+			clk_pos<=0;
+		end
+		else begin
+			if (clk&&!clk_pos)begin
+				clk_pos<=1;
+				if (!start_loop)begin
+					start_loop<=1;
+					i<=0;
+				end
+			end
+			else if (!clk) clk_pos<=0;
+			if (~mode) pro_cnt <=  3'd2;
+			else pro_cnt <= 3'd4;
+			if (start_loop==1)begin
+				if (i==pro_cnt)begin
+					i<=0;
+					start_loop<=0;
+				end
+				else if (request==0)begin
+					if (wait_loading==0) request<=1;
+				end
+				else if (request==1 && wait_loading==1 && i<pro_cnt)begin
+					request<=0;
+					i<=i+1;
+					if (cur_pos[12*i+:12]==len)begin
+						hit_result[i*3+:3] <= 3'd6;
+					end
+					else begin
+						if (hit_tim >= cp + good_len)begin
+							cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+							hit_result[i*3+:3] <= 3'd5;
+						end
+						else if (hit_event[i]==1'd1)begin
+							if (hit_tim + miss_len < cp)begin
+								hit_result[i*3+:3] <= 3'd0;
+							end
+							else if (hit_tim + good_len < cp)begin
+								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								hit_result[i*3+:3] <= 3'd1;
+							end
+							else if (hit_tim + perfect_len < cp)begin
+								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								hit_result[i*3+:3] <= 3'd2;
+							end
+							else if (hit_tim < cp + perfect_len)begin
+								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								hit_result[i*3+:3] <= 3'd3;
+							end
+							else if (hit_tim < cp + good_len)begin
+								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								hit_result[i*3+:3] <= 3'd4;
+							end
+						end
+						else hit_result[i*3+:3] <= 3'd0;
+					end
+				end
+			end
+		end
+	end
+endmodule
+
+module read_lane_info(
+	input wire clk,
+	input wire rst,
+	input wire request,
+	input wire [9:0] sheet,
+	input wire [2:0] lane,
+	input wire [47:0] cur_pos,
+	output reg [31:0] tim,
+	output reg [11:0] len,
+	output reg out_wait
+);
+	wire wait_loading;
+	reg  [11:0] rom_addr;
+	wire [43:0] rom_q;
+	rom_from_mif read(clk,request,sheet,lane,rom_addr,rom_q,wait_loading);
+	always @(posedge clk or negedge rst) begin
+		if (!rst) begin
+			rom_addr <= 15'd0;
+		end
+		else begin
+			rom_addr <= cur_pos[12*lane +: 12];
+		end
+	end
+	always @(posedge clk or negedge rst) begin
+		if (!rst) begin
+			tim <= 32'd0;
+			len <= 32'd0;
+			out_wait<=0;
+		end
+		else begin
+			{tim,len} <= rom_q;
+			out_wait<=wait_loading;
+		end
+	end
+endmodule
+
+module rom_from_mif(//this is sie pie yu's job
+	input wire clk,
+	input wire request,
+	input wire [9:0] sheet,
+	input wire [2:0] lane,
+	input wire [11:0] addr,
+	output reg [43:0] q,
+	output reg wait_loading
+);
+endmodule
+/*
+	hit_result has 6 states:
+	- 0: didn't hit and is too early
+	- 1: hit too early and miss
+	- 2: hit early but in good range        (good early hit)
+	- 3: hit in perfect range               (perfect hit)
+	- 4: hit late but in good range         (good late hit)
+	- 5: too late and miss
+	- 6: finish the lane
+	cur_pos stores the next upcoming block that the player is about to hit
+
+	there are two clocks:clk and f_clk
+	clk is the millisecond clock
+	f_clk is the original clock(50M)
+
+	the rom package I assumed was input {current dealing note(12),lane(3)}
+	and output {the time the note hit the line(32),length of lane(12)}
+	if the input is invalid, then it output 44'd0
+	when request=1, wait till wait_loading is 1
+	when request=0, wait_loading is asynchronously set to 0, so we wait
+	if the format is not the same, it is totally sie pie yu's fault
+	since I type all the info here and you guys should watch it.
+*/
