@@ -13,8 +13,8 @@
 	clk is the millisecond clock
 	f_clk is the original clock(50M)
 
-	the rom package I assumed was input {current dealing note(12),lane(3)}
-	and output {the time the note hit the line(32),length of lane(12)}
+	the rom package I assumed was input {sheet(10),lane(3),current dealing note(12)}:25bits
+	and output {the time the note hit the line(32),length of lane(12)}:44bits
 	if the input is invalid, then it output 44'd0
 	when request=1, wait till wait_loading is 1
 	when request=0, wait_loading is asynchronously set to 0, so it wait
@@ -126,15 +126,15 @@ module read_lane_info(
 	output reg out_wait
 );
 	wire wait_loading;
-	reg  [11:0] rom_addr;
+	reg  [24:0] rom_addr;
 	wire [43:0] rom_q;
-	rom_from_mif read(clk,request,sheet,lane,rom_addr,rom_q,wait_loading);
+	rom_from_mif read(clk,request,rom_addr,rom_q,wait_loading);
 	always @(posedge clk or negedge rst) begin
 		if (!rst) begin
-			rom_addr <= 15'd0;
+			rom_addr <= 25'd0;
 		end
 		else begin
-			rom_addr <= cur_pos[12*lane +: 12];
+			rom_addr <= {sheet,lane,cur_pos[12*lane +: 12]};
 		end
 	end
 	always @(posedge clk or negedge rst) begin
@@ -155,7 +155,7 @@ module rom_from_mif(//this is the rom part that has to be careful about
 	input wire request,
 	input wire [9:0] sheet,
 	input wire [2:0] lane,
-	input wire [11:0] addr,
+	input wire [24:0] addr,
 	output reg [43:0] q,
 	output reg wait_loading
 );
