@@ -77,4 +77,7 @@ endmodule
 	we regard button hit as 1 and release as 0
 	debounce mechanic ignores the detection after the player hit the button 
 	for 10 millisecond and after that it starts the detection
+	
+	the program presume that mode would not change after the game start
+	be careful about that
 */

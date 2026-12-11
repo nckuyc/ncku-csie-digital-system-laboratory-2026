@@ -128,8 +128,8 @@ module read_lane_info(
 	end
 endmodule
 
-module rom_from_mif(//this is sie pie yu's job
-	input wire clk,
+module rom_from_mif(//this is the rom part that has to be careful about
+	input wire clk,  //if not written carefully, the hit_judge will not work properly
 	input wire request,
 	input wire [9:0] sheet,
 	input wire [2:0] lane,
@@ -142,9 +142,9 @@ endmodule
 	hit_result has 6 states:
 	- 0: didn't hit and is too early
 	- 1: hit too early and miss
-	- 2: hit early but in good range        (good early hit)
-	- 3: hit in perfect range               (perfect hit)
-	- 4: hit late but in good range         (good late hit)
+	- 2: hit early but in good range     (good early hit)
+	- 3: hit in perfect range            (perfect hit)
+	- 4: hit late but in good range      (good late hit)
 	- 5: too late and miss
 	- 6: finish the lane
 	cur_pos stores the next upcoming block that the player is about to hit
@@ -157,7 +157,6 @@ endmodule
 	and output {the time the note hit the line(32),length of lane(12)}
 	if the input is invalid, then it output 44'd0
 	when request=1, wait till wait_loading is 1
-	when request=0, wait_loading is asynchronously set to 0, so we wait
-	if the format is not the same, it is totally sie pie yu's fault
-	since I type all the info here and you guys should watch it.
+	when request=0, wait_loading is asynchronously set to 0, so it wait
+	til wait_loading is zero then start making the request
 */
