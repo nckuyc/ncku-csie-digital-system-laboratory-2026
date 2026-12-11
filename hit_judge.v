@@ -1,3 +1,25 @@
+/*
+	hit_result has 6 states:
+	- 0: didn't hit and is too early
+	- 1: hit too early and miss
+	- 2: hit early but in good range     (good early hit)
+	- 3: hit in perfect range            (perfect hit)
+	- 4: hit late but in good range      (good late hit)
+	- 5: too late and miss
+	- 6: finish the lane
+	cur_pos stores the next upcoming block that the player is about to hit
+
+	there are two clocks:clk and f_clk
+	clk is the millisecond clock
+	f_clk is the original clock(50M)
+
+	the rom package I assumed was input {current dealing note(12),lane(3)}
+	and output {the time the note hit the line(32),length of lane(12)}
+	if the input is invalid, then it output 44'd0
+	when request=1, wait till wait_loading is 1
+	when request=0, wait_loading is asynchronously set to 0, so it wait
+	til wait_loading is zero then start making the request
+*/
 module hit_judge #(
 	parameter miss_len = 160,//unit in tim
 	parameter good_len = 100,
@@ -138,25 +160,3 @@ module rom_from_mif(//this is the rom part that has to be careful about
 	output reg wait_loading
 );
 endmodule
-/*
-	hit_result has 6 states:
-	- 0: didn't hit and is too early
-	- 1: hit too early and miss
-	- 2: hit early but in good range     (good early hit)
-	- 3: hit in perfect range            (perfect hit)
-	- 4: hit late but in good range      (good late hit)
-	- 5: too late and miss
-	- 6: finish the lane
-	cur_pos stores the next upcoming block that the player is about to hit
-
-	there are two clocks:clk and f_clk
-	clk is the millisecond clock
-	f_clk is the original clock(50M)
-
-	the rom package I assumed was input {current dealing note(12),lane(3)}
-	and output {the time the note hit the line(32),length of lane(12)}
-	if the input is invalid, then it output 44'd0
-	when request=1, wait till wait_loading is 1
-	when request=0, wait_loading is asynchronously set to 0, so it wait
-	til wait_loading is zero then start making the request
-*/

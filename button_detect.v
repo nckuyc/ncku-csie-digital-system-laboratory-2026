@@ -1,3 +1,19 @@
+/*
+	mode=0 means two rail
+	only button[0] button[1] value is meaningful
+	time_cnt is regarded as processed beforehand
+	
+	mode=1 means four rail
+	button[3:0]can refer all the status of the buttons
+	hit_event records the button hitted at hit_tim
+	
+	we regard button hit as 1 and release as 0
+	debounce mechanic ignores the detection after the player hit the button 
+	for 10 millisecond and after that it starts the detection
+	
+	the program presume that mode would not change after the game start
+	be careful about that
+*/
 module button_detect #(
 	parameter dbc_tim = 10
 )
@@ -65,19 +81,3 @@ module flip_flop(
 		else out_but<=button;
 	end
 endmodule
-/*
-	mode=0 means two rail
-	only button[0] button[1] value is meaningful
-	time_cnt is regarded as processed beforehand
-	
-	mode=1 means four rail
-	button[3:0]can refer all the status of the buttons
-	hit_event records the button hitted at hit_tim
-	
-	we regard button hit as 1 and release as 0
-	debounce mechanic ignores the detection after the player hit the button 
-	for 10 millisecond and after that it starts the detection
-	
-	the program presume that mode would not change after the game start
-	be careful about that
-*/
