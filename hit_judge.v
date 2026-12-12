@@ -13,11 +13,18 @@
 	clk is the millisecond clock
 	f_clk is the original clock(50M)
 
-	the rom package I assumed was input {sheet(10),lane(3),current dealing note(12)}:25bits
-	and output {the time the note hit the line(32),length of lane(12)}:44bits
-	if the input is invalid, then it output 44'd0
+	rom_from_mif:
+	
+	this part is very important and We shall revise til we make an agreement,
+	so dont fuck it up
+	
+	the rom package I assumed was input {sheet(1),lane(3),current dealing note(10)}:15bits
+	and output {the time the note hit the line(32)}:32bits
+	the tail data (current note set to 10'd1023) will output {22'd0,the number of note(10)}
+	
+	if the input is invalid, then it output 32'd0
 	when request=1, wait till wait_loading is 1
-	when request=0, wait_loading is asynchronously set to 0, so it wait
+	when request=0, wait_loading is asynchronously set to 0, so my code wait
 	til wait_loading is zero then start making the request
 */
 module hit_judge #(
@@ -29,29 +36,30 @@ module hit_judge #(
 	input wire [3:0]  hit_event,
 	input wire [31:0] hit_tim,
 	input wire mode,
-	input wire [9:0] sheet,
+	input wire sheet,
 	input wire f_clk,
 	input wire clk,
 	input wire rst,
 	output reg [11:0] hit_result,
-	output reg [47:0] cur_pos
+	output reg [39:0] cur_pos
 );
 	reg [2:0] pro_cnt;
 	reg [2:0] i;
 	reg start_loop = 0;
-	wire [31:0] cp;
-	wire [11:0] len;
-	wire wait_loading;
-	reg request;
+	reg[9:0] len;
+	reg [1:0] request;
+	reg [1:0] up_req;
 	reg clk_pos;
-	read_lane_info reader(f_clk,rst,request,sheet,i,cur_pos,cp,len,wait_loading);
+	wire [31:0] cp;
+	wire wait_loading;
+	read_lane_info reader(f_clk,rst,request,sheet,i,cur_pos,cp,wait_loading);
 	always @(posedge f_clk or negedge rst)begin
 		if (~rst)begin
 			i <= 0;
 			start_loop <= 0;
 			request <= 0;
 			hit_result <= 12'd0;
-			cur_pos <= 48'd0;
+			cur_pos <= 40'd0;
 			pro_cnt <= 2'd0;
 			clk_pos<=0;
 		end
@@ -70,19 +78,26 @@ module hit_judge #(
 				if (i==pro_cnt)begin
 					i<=0;
 					start_loop<=0;
+					up_req<=1;
 				end
 				else if (request==0)begin
-					if (wait_loading==0) request<=1;
+					if (wait_loading==0) request<=up_req;
 				end
 				else if (request==1 && wait_loading==1 && i<pro_cnt)begin
+					len <= cp[9:0];
 					request<=0;
+					up_req<=2;
+				end
+				else if (request==2 && wait_loading==1 && i<pro_cnt)begin
+					request<=0;
+					up_req<=1;
 					i<=i+1;
-					if (cur_pos[12*i+:12]==len)begin
+					if (cur_pos[10*i+:10]==len)begin
 						hit_result[i*3+:3] <= 3'd6;
 					end
 					else begin
 						if (hit_tim >= cp + good_len)begin
-							cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+							cur_pos[10*i+:10] <= cur_pos[10*i+:10] + 1;
 							hit_result[i*3+:3] <= 3'd5;
 						end
 						else if (hit_event[i]==1'd1)begin
@@ -90,19 +105,19 @@ module hit_judge #(
 								hit_result[i*3+:3] <= 3'd0;
 							end
 							else if (hit_tim + good_len < cp)begin
-								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								cur_pos[10*i+:10] <= cur_pos[10*i+:10] + 1;
 								hit_result[i*3+:3] <= 3'd1;
 							end
 							else if (hit_tim + perfect_len < cp)begin
-								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								cur_pos[10*i+:10] <= cur_pos[10*i+:10] + 1;
 								hit_result[i*3+:3] <= 3'd2;
 							end
 							else if (hit_tim < cp + perfect_len)begin
-								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								cur_pos[10*i+:10] <= cur_pos[10*i+:10] + 1;
 								hit_result[i*3+:3] <= 3'd3;
 							end
 							else if (hit_tim < cp + good_len)begin
-								cur_pos[12*i+:12] <= cur_pos[12*i+:12] + 1;
+								cur_pos[10*i+:10] <= cur_pos[10*i+:10] + 1;
 								hit_result[i*3+:3] <= 3'd4;
 							end
 						end
@@ -117,34 +132,41 @@ endmodule
 module read_lane_info(
 	input wire clk,
 	input wire rst,
-	input wire request,
-	input wire [9:0] sheet,
+	input wire [1:0] request,
+	input wire sheet,
 	input wire [2:0] lane,
-	input wire [47:0] cur_pos,
+	input wire [39:0] cur_pos,
 	output reg [31:0] tim,
-	output reg [11:0] len,
 	output reg out_wait
 );
 	wire wait_loading;
-	reg  [24:0] rom_addr;
-	wire [43:0] rom_q;
-	rom_from_mif read(clk,request,rom_addr,rom_q,wait_loading);
+	reg  [13:0] rom_addr;
+	wire [31:0] rom_q;
+	reg req;
+	rom_from_mif read(clk,req,rom_addr,rom_q,wait_loading);
 	always @(posedge clk or negedge rst) begin
 		if (!rst) begin
-			rom_addr <= 25'd0;
+			rom_addr <= 14'd0;
 		end
 		else begin
-			rom_addr <= {sheet,lane,cur_pos[12*lane +: 12]};
+			if (request==1)begin
+				req<=1;
+				rom_addr <= {sheet,lane,10'b1111111111};
+			end
+			else if (request==2)begin
+				req<=1;
+				rom_addr <= {sheet,lane,cur_pos[10*lane +: 10]};
+			end
+			else req<=0;
 		end
 	end
 	always @(posedge clk or negedge rst) begin
 		if (!rst) begin
 			tim <= 32'd0;
-			len <= 32'd0;
 			out_wait<=0;
 		end
 		else begin
-			{tim,len} <= rom_q;
+			tim <= rom_q;
 			out_wait<=wait_loading;
 		end
 	end
@@ -153,10 +175,10 @@ endmodule
 module rom_from_mif(//this is the rom part that has to be careful about
 	input wire clk,  //if not written carefully, the hit_judge will not work properly
 	input wire request,
-	input wire [9:0] sheet,
+	input wire sheet,
 	input wire [2:0] lane,
-	input wire [24:0] addr,
-	output reg [43:0] q,
+	input wire [13:0] addr,
+	output reg [31:0] q,
 	output reg wait_loading
 );
 endmodule
