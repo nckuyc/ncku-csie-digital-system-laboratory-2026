@@ -11,6 +11,8 @@
 	debounce mechanic ignores the detection after the player hit the button 
 	for 10 millisecond and after that it starts the detection
 	
+	the two flip-flop connection is the shift register that prevent metastability
+	
 	the program presume that mode would not change after the game start
 	be careful about that
 */
