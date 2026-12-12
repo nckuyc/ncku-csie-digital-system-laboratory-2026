@@ -18,8 +18,8 @@
 	this part is very important and We shall revise til we make an agreement,
 	so dont fuck it up
 	
-	the rom package I assumed was input {sheet(1),lane(3),current dealing note(10)}:15bits
-	and output {the time the note hit the line(32)}:32bits
+	the rom package I assumed was input {sheet(1),lane(3),current dealing note(10)}:14 bits
+	and output {the time the note hit the line(32)}:32 bits
 	the tail data (current note set to 10'd1023) will output {22'd0,the number of note(10)}
 	
 	if the input is invalid, then it output 32'd0
@@ -147,6 +147,7 @@ module read_lane_info(
 	always @(posedge clk or negedge rst) begin
 		if (!rst) begin
 			rom_addr <= 14'd0;
+			req<=0;
 		end
 		else begin
 			if (request==1)begin
@@ -175,8 +176,6 @@ endmodule
 module rom_from_mif(//this is the rom part that has to be careful about
 	input wire clk,  //if not written carefully, the hit_judge will not work properly
 	input wire request,
-	input wire sheet,
-	input wire [2:0] lane,
 	input wire [13:0] addr,
 	output reg [31:0] q,
 	output reg wait_loading
