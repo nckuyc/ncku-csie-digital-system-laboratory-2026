@@ -14,7 +14,7 @@ module score_combo #(
     input wire [47:0] cur_pos,
     output reg [19:0] score,
     output reg [11:0] combo
-
+);
     localparam [2:0] RES_NONE = 3'd0;
     localparam [2:0] RES_MISS_EARLY = 3'd1;
     localparam [2:0] RES_GOOD_EARLY = 3'd2;
@@ -50,7 +50,6 @@ module score_combo #(
     wire [2:0] hit_cnt;
     wire any_miss;
     wire [12:0] next_combo_raw;
-)
 
 
     // 雙軌模式僅啟用第 0~1 軌，四軌模式全部 4 軌皆啟用
