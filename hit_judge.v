@@ -177,7 +177,29 @@ module rom_from_mif(//this is the rom part that has to be careful about
 	input wire clk,  //if not written carefully, the hit_judge will not work properly
 	input wire request,
 	input wire [13:0] addr,
-	output reg [31:0] q,
-	output reg wait_loading
+	output wire [31:0] q,
+	output wire wait_loading
 );
+
+	reg first_cycle;
+    reg ready;
+
+    chart_rom_ip rom_ip (
+        .clock   (clk),
+        .address (addr),
+        .q       (q)
+    );
+
+    always @(posedge clk) begin
+        if (!request) begin
+            first_cycle <= 1'b0;
+            ready       <= 1'b0;
+        end else begin
+            first_cycle <= 1'b1;
+            ready       <= first_cycle;
+        end
+    end
+
+    assign wait_loading = request && ready;
+	
 endmodule
