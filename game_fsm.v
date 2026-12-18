@@ -20,4 +20,34 @@ module game_fsm (
 
     reg [1:0] next_state;
 
+    // 甲、外部開關兩級同步器
+    // ------------------
+    reg sw_song_s1,  sw_song_s2;
+    reg sw_speed_s1, sw_speed_s2;
+    reg sw_start_s1, sw_start_s2;
+    reg sw_start_d;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            sw_song_s1  <= 1'b0;
+            sw_song_s2  <= 1'b0;
+            sw_speed_s1 <= 1'b0;
+            sw_speed_s2 <= 1'b0;
+            sw_start_s1 <= 1'b1;
+            sw_start_s2 <= 1'b1;
+            sw_start_d  <= 1'b1;
+        end else begin
+            sw_song_s1  <= sw_song;
+            sw_song_s2  <= sw_song_s1;
+            sw_speed_s1 <= sw_speed;
+            sw_speed_s2 <= sw_speed_s1;
+            sw_start_s1 <= sw_start;
+            sw_start_s2 <= sw_start_s1;
+            sw_start_d  <= sw_start_s2;
+        end
+    end
+
+    wire sw_start_rise =  sw_start_s2 & ~sw_start_d; // 撥上去 (0 -> 1)
+    wire sw_start_fall = ~sw_start_s2 &  sw_start_d; // 撥下來 (1 -> 0)
+
 endmodule
