@@ -62,18 +62,26 @@ module tb_game_fsm;
     // 丁、測試情境流程
     // --------------
     initial begin
-        // 初始重置
+        // (a) 情境 4（陷阱 A）：開機時 SW2 已經是 1，不會自己開始
+        $display("=== Test 4: Power-on with SW2 = 1 (Trap A) ===");
         rst_n    = 1'b0;
-        sw_song  = 1'b0;
+        sw_song  = 1'b1;
         sw_speed = 1'b0;
-        sw_start = 1'b0;
+        sw_start = 1'b1; // 開機時就在 1
         all_done = 1'b0;
 
         repeat (3) @(negedge clk);
         rst_n = 1'b1;
-        repeat (4) @(negedge clk);
+        repeat (5) @(negedge clk);
+        check(state == IDLE && game_init == 1'b0 && game_en == 1'b0,
+              "SW2=1 at power-on stays in IDLE");
 
-        // (a) 情境 1 & 6：正常一局 + 驗證 game_init / game_over 單週期脈衝
+        // 先將 SW2 撥回 0 準備開局
+        sw_start = 1'b0;
+        repeat (4) @(negedge clk);
+        check(state == IDLE, "SW2 flipped to 0 remains IDLE");
+
+        // (b) 情境 1 & 6：正常一局 + 驗證 game_init / game_over 單週期脈衝
         $display("=== Test 1 & 6: Normal game & 1-cycle pulses ===");
         sw_song  = 1'b1;
         sw_speed = 1'b1;
@@ -89,7 +97,7 @@ module tb_game_fsm;
         check(game_init == 1'b0 && game_en == 1'b1,
               "game_init lasts exactly 1 clock cycle");
 
-        // (b) 情境 2：遊戲中撥 SW0，曲目不變 + 整首打完進入 DONE
+        // (c) 情境 2：遊戲中撥 SW0，曲目不變 + 整首打完進入 DONE
         $display("=== Test 2: Toggle SW0 mid-game ===");
         @(negedge clk);
         sw_song  = 1'b0;
@@ -98,7 +106,7 @@ module tb_game_fsm;
         check(song_sel == 1'b1 && speed_sel == 1'b1,
               "song_sel and speed_sel remain locked during PLAY");
 
-        // 模擬整首打完
+        // 模擬整首打完（假設 all_done 為持續高電位，直到下局 game_init 才清 0）
         @(negedge clk);
         all_done = 1'b1;
         @(posedge clk); #1;
@@ -109,27 +117,39 @@ module tb_game_fsm;
         check(game_over == 1'b0 && state == DONE,
               "game_over lasts exactly 1 clock cycle");
 
-        // 在 DONE 撥下 SW2 回 IDLE
+        // 在 DONE 撥下 SW2 回 IDLE（此時刻意保持 all_done = 1 準備測陷阱 B）
         @(negedge clk);
         sw_start = 1'b0;
-        all_done = 1'b0;
         repeat (3) @(posedge clk); #1;
         check(state == IDLE, "DONE -> IDLE when SW2 flipped to 0");
 
-        // (c) 情境 3：遊戲中撥下 SW2，中途放棄回 IDLE
-        $display("=== Test 3: Abort mid-game ===");
+        // (d) 情境 5（陷阱 B）：連玩第二局，all_done 延遲一拍才清 0，不會秒結束
+        $display("=== Test 5: Second game with stale all_done=1 (Trap B) ===");
         @(negedge clk);
-        sw_start = 1'b1;
-        repeat (3) @(posedge clk); #1;
-        check(state == PLAY && game_en == 1'b1, "Entered PLAY for abort test");
+        sw_song  = 1'b0; // 第二局改選第 0 首
+        sw_start = 1'b1; // 再次撥上去
 
+        repeat (3) @(posedge clk); #1;
+        check(state == PLAY && game_init == 1'b1 && song_sel == 1'b0,
+              "Game 2 started in PLAY while all_done is still 1");
+
+        // 模擬計分模組看到 game_init 後，在下一拍把 all_done 清為 0
+        @(negedge clk);
+        all_done = 1'b0;
+
+        repeat (3) @(posedge clk); #1;
+        check(state == PLAY && game_en == 1'b1 && game_over == 1'b0,
+              "Game 2 stays in PLAY (did not prematurely end)");
+
+        // (e) 情境 3：遊戲中撥下 SW2，中途放棄回 IDLE
+        $display("=== Test 3: Abort mid-game ===");
         @(negedge clk);
         sw_start = 1'b0;
         repeat (3) @(posedge clk); #1;
         check(state == IDLE && game_en == 1'b0 && game_over == 1'b0,
               "Mid-game SW2=0 returns to IDLE without game_over");
 
-        // (d) 結果總結
+        // (f) 結果總結
         if (err_cnt == 0)
             $display("ALL TESTS PASSED!");
         else
