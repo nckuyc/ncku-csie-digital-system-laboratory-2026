@@ -99,4 +99,34 @@ module game_fsm (
         endcase
     end
 
+    // (c) 暫存輸出
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            game_init <= 1'b0;
+            game_en   <= 1'b0;
+            game_over <= 1'b0;
+            song_sel  <= 1'b0;
+            speed_sel <= 1'b0;
+        end else begin
+            // 預設脈衝拉回 0，確保只維持一個時脈週期
+            game_init <= 1'b0;
+            game_over <= 1'b0;
+
+            // game_en 與進入 PLAY 的那一拍完全對齊
+            game_en   <= (next_state == PLAY);
+
+            // IDLE -> PLAY：鎖住曲目與速度，並送出開局脈衝
+            if (state == IDLE && next_state == PLAY) begin
+                game_init <= 1'b1;
+                song_sel  <= sw_song_s2;
+                speed_sel <= sw_speed_s2;
+            end
+
+            // PLAY -> DONE：送出結束脈衝
+            if (state == PLAY && next_state == DONE) begin
+                game_over <= 1'b1;
+            end
+        end
+    end
+
 endmodule
