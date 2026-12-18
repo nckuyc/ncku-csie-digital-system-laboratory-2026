@@ -44,4 +44,19 @@ module tb_game_fsm;
     initial clk = 1'b0;
     always #10 clk = ~clk;
 
+    // 丙、驗證輔助 Task
+    // ----------------
+    integer err_cnt = 0;
+
+    task check(input cond, input [255:0] msg);
+        begin
+            if (!cond) begin
+                $display("[FAIL] t=%0t: %0s", $time, msg);
+                err_cnt = err_cnt + 1;
+            end else begin
+                $display("[PASS] t=%0t: %0s", $time, msg);
+            end
+        end
+    endtask
+
 endmodule
