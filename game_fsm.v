@@ -63,4 +63,40 @@ module game_fsm (
 
     wire all_done_rise = all_done & ~all_done_d;
 
+    // 丙、三段 FSM
+    // -----------
+
+    // (a) 狀態暫存
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            state <= IDLE;
+        else
+            state <= next_state;
+    end
+
+    // (b) 次態邏輯
+    always @(*) begin
+        next_state = state;
+        case (state)
+            IDLE: begin
+                if (sw_start_rise)
+                    next_state = PLAY;
+            end
+
+            PLAY: begin
+                if (sw_start_fall)
+                    next_state = IDLE;      // 中途放棄
+                else if (all_done_rise)
+                    next_state = DONE;      // 整首打完
+            end
+
+            DONE: begin
+                if (sw_start_fall)
+                    next_state = IDLE;
+            end
+
+            default: next_state = IDLE;
+        endcase
+    end
+
 endmodule
