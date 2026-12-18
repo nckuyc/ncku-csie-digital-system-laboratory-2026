@@ -50,4 +50,17 @@ module game_fsm (
     wire sw_start_rise =  sw_start_s2 & ~sw_start_d; // 撥上去 (0 -> 1)
     wire sw_start_fall = ~sw_start_s2 &  sw_start_d; // 撥下來 (1 -> 0)
 
+    // 乙、All done 上升緣檢測
+    // ---------------------
+    reg all_done_d;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            all_done_d <= 1'b0;
+        else
+            all_done_d <= all_done;
+    end
+
+    wire all_done_rise = all_done & ~all_done_d;
+
 endmodule
