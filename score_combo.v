@@ -1,4 +1,4 @@
-//對接 hit_judge.v 的 hit_result[11:0]、cur_pos[47:0]、mode
+//對接 hit_judge.v 的 hit_result[11:0]、cur_pos[39:0]、mode
 module score_combo #(
     parameter [19:0] PERFECT_SCORE = 20'd100,
     parameter [19:0] GOOD_SCORE = 20'd50,
@@ -11,10 +11,11 @@ module score_combo #(
     input wire game_en,
     input wire mode,
     input wire [11:0] hit_result,
-    input wire [47:0] cur_pos,
+    input wire [39:0] cur_pos,
     output reg [19:0] score,
     output reg [11:0] combo
 );
+
     localparam [2:0] RES_NONE = 3'd0;
     localparam [2:0] RES_MISS_EARLY = 3'd1;
     localparam [2:0] RES_GOOD_EARLY = 3'd2;
@@ -23,20 +24,20 @@ module score_combo #(
     localparam [2:0] RES_MISS_LATE = 3'd5;
     localparam [2:0] RES_FINISH = 3'd6;
 
-    reg [47:0] prev_cur_pos;
+    reg [39:0] prev_cur_pos;
     wire [3:0] lane_active;
     wire [2:0] res0;
     wire [2:0] res1;
     wire [2:0] res2;
     wire [2:0] res3;
-    wire [11:0] pos0;
-    wire [11:0] pos1;
-    wire [11:0] pos2;
-    wire [11:0] pos3;
-    wire [11:0] prev_pos0;
-    wire [11:0] prev_pos1;
-    wire [11:0] prev_pos2;
-    wire [11:0] prev_pos3;
+    wire [9:0] pos0;
+    wire [9:0] pos1;
+    wire [9:0] pos2;
+    wire [9:0] pos3;
+    wire [9:0] prev_pos0;
+    wire [9:0] prev_pos1;
+    wire [9:0] prev_pos2;
+    wire [9:0] prev_pos3;
     wire [3:0] lane_event;
     wire [3:0] is_perfect;
     wire [3:0] is_good;
@@ -51,7 +52,6 @@ module score_combo #(
     wire any_miss;
     wire [12:0] next_combo_raw;
 
-
     // 雙軌模式僅啟用第 0~1 軌，四軌模式全部 4 軌皆啟用
     assign lane_active = {mode, mode, 1'b1, 1'b1};
 
@@ -62,16 +62,16 @@ module score_combo #(
     assign res3 = hit_result[11:9];
 
     // 擷取各軌目前的音符索引
-    assign pos0 = cur_pos[11:0];
-    assign pos1 = cur_pos[23:12];
-    assign pos2 = cur_pos[35:24];
-    assign pos3 = cur_pos[47:36];
+    assign pos0 = cur_pos[9:0];
+    assign pos1 = cur_pos[19:10];
+    assign pos2 = cur_pos[29:20];
+    assign pos3 = cur_pos[39:30];
 
     // 擷取各軌上一拍的音符索引
-    assign prev_pos0 = prev_cur_pos[11:0];
-    assign prev_pos1 = prev_cur_pos[23:12];
-    assign prev_pos2 = prev_cur_pos[35:24];
-    assign prev_pos3 = prev_cur_pos[47:36];
+    assign prev_pos0 = prev_cur_pos[9:0];
+    assign prev_pos1 = prev_cur_pos[19:10];
+    assign prev_pos2 = prev_cur_pos[29:20];
+    assign prev_pos3 = prev_cur_pos[39:30];
 
     // 第 x 軌啟用且索引遞增時，代表剛完成一顆音符判定（僅維持 1 拍）
     assign lane_event[0] = lane_active[0] && (pos0 > prev_pos0);
@@ -111,7 +111,7 @@ module score_combo #(
         if (!rst) begin
             score <= 20'd0;
             combo <= 12'd0;
-            prev_cur_pos <= 48'd0;
+            prev_cur_pos <= 40'd0;
         end
         else if (game_init) begin
             score <= 20'd0;
