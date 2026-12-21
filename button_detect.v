@@ -42,15 +42,12 @@ module button_detect #(
 			last_button <= 4'd0;
 			pos_clk <= 0;
 			pro_cnt <= 0;
+			if (~mode) pro_cnt <= 2'd1;
+			else pro_cnt <= 2'd3;
 			for (i=0; i<4; i=i+1) inst[i] <= dbc_tim;
 		end
 		else if (clk && !pos_clk) begin
 			pos_clk<=1;
-			if (~mode) begin
-				pro_cnt <= 2'd1;
-				hit_event[3:2]<=2'd0;
-			end
-			else pro_cnt <= 2'd3;
 			last_button<=but2;
 			for (i=0; i<=pro_cnt; i=i+1)begin
 				if (inst[i]==dbc_tim)begin
@@ -67,6 +64,7 @@ module button_detect #(
 					hit_event[i]<=1;
 				end
 			end
+			if (~mode) hit_event[3:2]<=2'd0;
 		end
 		else if (!clk) pos_clk<=0;
 	end

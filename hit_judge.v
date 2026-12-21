@@ -43,7 +43,7 @@ module hit_judge #(
 	output reg [11:0] hit_result,
 	output reg [39:0] cur_pos
 );
-	reg [2:0] pro_cnt;
+	reg [2:0] pro_cnt = 3'd1;
 	reg [2:0] i;
 	reg start_loop = 0;
 	reg[9:0] len;
@@ -62,6 +62,9 @@ module hit_judge #(
 			cur_pos <= 40'd0;
 			pro_cnt <= 2'd0;
 			clk_pos<=0;
+			up_req<=2'd0;
+			if (~mode) pro_cnt <=  3'd1;
+			else pro_cnt <= 3'd3;
 		end
 		else begin
 			if (clk&&!clk_pos)begin
@@ -72,8 +75,6 @@ module hit_judge #(
 				end
 			end
 			else if (!clk) clk_pos<=0;
-			if (~mode) pro_cnt <=  3'd2;
-			else pro_cnt <= 3'd4;
 			if (start_loop==1)begin
 				if (i==pro_cnt)begin
 					i<=0;
@@ -83,12 +84,12 @@ module hit_judge #(
 				else if (request==0)begin
 					if (wait_loading==0) request<=up_req;
 				end
-				else if (request==1 && wait_loading==1 && i<pro_cnt)begin
+				else if (request==1 && wait_loading==1 && i<=pro_cnt)begin
 					len <= cp[9:0];
 					request<=0;
 					up_req<=2;
 				end
-				else if (request==2 && wait_loading==1 && i<pro_cnt)begin
+				else if (request==2 && wait_loading==1 && i<=pro_cnt)begin
 					request<=0;
 					up_req<=1;
 					i<=i+1;
