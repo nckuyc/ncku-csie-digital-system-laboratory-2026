@@ -12,11 +12,11 @@ module score_display_top #(
     input wire game_over,
     input wire mode,
     input wire [11:0] hit_result,
-    input wire [47:0] cur_pos,
+    input wire [39:0] cur_pos,
     output wire [19:0] score,
     output wire [11:0] combo,
     output wire [19:0] final_score,
-    output wire [19:0] high_score,
+    output wire [19:0] highest_score,
     output wire is_new_record,
     output wire all_lanes_done,
     output wire [6:0] hex0,
@@ -63,7 +63,7 @@ module score_display_top #(
         .game_over(game_over),
         .score(score),
         .final_score(final_score),
-        .high_score(high_score),
+        .highest_score(highest_score),
         .is_new_record(is_new_record)
     );
 

@@ -37,13 +37,15 @@ module hit_judge #(
 	input wire [31:0] hit_tim,
 	input wire mode,
 	input wire sheet,
+	input wire game_init,
+	input wire game_en,
 	input wire f_clk,
 	input wire clk,
 	input wire rst,
 	output reg [11:0] hit_result,
 	output reg [39:0] cur_pos
 );
-	reg [2:0] pro_cnt = 3'd1;
+	reg [2:0] pro_cnt;
 	reg [2:0] i;
 	reg start_loop = 0;
 	reg[9:0] len;
@@ -54,7 +56,7 @@ module hit_judge #(
 	wire wait_loading;
 	read_lane_info reader(f_clk,rst,request,sheet,i,cur_pos,cp,wait_loading);
 	always @(posedge f_clk or negedge rst)begin
-		if (~rst)begin
+		if (~rst||game_init)begin
 			i <= 0;
 			start_loop <= 0;
 			request <= 0;
@@ -66,7 +68,7 @@ module hit_judge #(
 			if (~mode) pro_cnt <=  3'd1;
 			else pro_cnt <= 3'd3;
 		end
-		else begin
+		else if (game_en)begin
 			if (clk&&!clk_pos)begin
 				clk_pos<=1;
 				if (!start_loop)begin

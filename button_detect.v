@@ -12,9 +12,6 @@
 	for 10 millisecond and after that it starts the detection
 	
 	the two flip-flop connection is the shift register that prevent metastability
-	
-	the program presume that mode would not change after the game start
-	be careful about that
 */
 module button_detect #(
 	parameter dbc_tim = 10
@@ -22,6 +19,8 @@ module button_detect #(
 (
 	input wire [3:0] button,
 	input wire mode,
+	input wire game_init,
+	input wire game_en,
 	input wire f_clk,
 	input wire clk,
 	input wire rst,
@@ -37,7 +36,7 @@ module button_detect #(
 	flip_flop f1(f_clk,rst,button,but1);
 	flip_flop f2(f_clk,rst,but1,but2);
 	always @(posedge f_clk or negedge rst)begin
-		if (~rst)begin
+		if (~rst||game_init)begin
 			hit_event <= 4'd0;
 			last_button <= 4'd0;
 			pos_clk <= 0;
@@ -46,27 +45,29 @@ module button_detect #(
 			else pro_cnt <= 2'd3;
 			for (i=0; i<4; i=i+1) inst[i] <= dbc_tim;
 		end
-		else if (clk && !pos_clk) begin
-			pos_clk<=1;
-			last_button<=but2;
-			for (i=0; i<=pro_cnt; i=i+1)begin
-				if (inst[i]==dbc_tim)begin
-					if ((but2[i]&(~last_button[i]))==1)begin
-						inst[i]<=0;
+		else if (game_en)begin
+			if (clk && !pos_clk) begin
+				pos_clk<=1;
+				last_button<=but2;
+				for (i=0; i<=pro_cnt; i=i+1)begin
+					if (inst[i]==dbc_tim)begin
+						if ((but2[i]&(~last_button[i]))==1)begin
+							inst[i]<=0;
+							hit_event[i]<=1;
+						end
+						else begin
+							hit_event[i]<=0;
+						end
+					end
+					else if (inst[i]<dbc_tim)begin
+						inst[i]<=inst[i]+1;
 						hit_event[i]<=1;
 					end
-					else begin
-						hit_event[i]<=0;
-					end
 				end
-				else if (inst[i]<dbc_tim)begin
-					inst[i]<=inst[i]+1;
-					hit_event[i]<=1;
-				end
+				if (~mode) hit_event[3:2]<=2'd0;
 			end
-			if (~mode) hit_event[3:2]<=2'd0;
+			else if (!clk && pos_clk) pos_clk<=0;
 		end
-		else if (!clk) pos_clk<=0;
 	end
 endmodule
 
