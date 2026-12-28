@@ -62,11 +62,10 @@ module hit_judge #(
 			request <= 0;
 			hit_result <= 12'd0;
 			cur_pos <= 40'd0;
-			pro_cnt <= 2'd0;
 			clk_pos<=0;
-			up_req<=2'd0;
-			if (~mode) pro_cnt <=  3'd1;
-			else pro_cnt <= 3'd3;
+			up_req<=2'd1;
+			if (~mode) pro_cnt <=  3'd2;
+			else pro_cnt <= 3'd4;
 		end
 		else if (game_en)begin
 			if (clk&&!clk_pos)begin
