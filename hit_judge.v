@@ -85,12 +85,12 @@ module hit_judge #(
 				else if (request==0)begin
 					if (wait_loading==0) request<=up_req;
 				end
-				else if (request==1 && wait_loading==1 && i<=pro_cnt)begin
+				else if (request==1 && wait_loading==1 && i<pro_cnt)begin
 					len <= cp[9:0];
 					request<=0;
 					up_req<=2;
 				end
-				else if (request==2 && wait_loading==1 && i<=pro_cnt)begin
+				else if (request==2 && wait_loading==1 && i<pro_cnt)begin
 					request<=0;
 					up_req<=1;
 					i<=i+1;
