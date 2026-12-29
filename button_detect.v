@@ -61,7 +61,7 @@ module button_detect #(
 					end
 					else if (inst[i]<dbc_tim)begin
 						inst[i]<=inst[i]+1;
-						hit_event[i]<=1;
+						hit_event[i]<=0;
 					end
 				end
 				if (~mode) hit_event[3:2]<=2'd0;
