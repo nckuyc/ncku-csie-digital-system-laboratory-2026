@@ -28,6 +28,9 @@ module button_detect #(
 );
 	reg [3:0] last_button;
 	localparam COUNT_W = (dbc_tim < 1) ? 1 : $clog2(dbc_tim + 1);
+	localparam [COUNT_W-1:0] cd0 = 0;
+	localparam [COUNT_W-1:0] cd1 = 1;
+	localparam [COUNT_W-1:0] dbct = dbc_tim;
 	reg [COUNT_W-1:0] cooldown [0:3];
 	integer i;
 	reg pos_clk;
@@ -38,29 +41,29 @@ module button_detect #(
 
 	always @(posedge f_clk or negedge rst) begin
 		if (!rst) begin
-			hit_event <= 0;
-			last_button <= 0;
-			pos_clk <= 0;
-			for (i=0; i<4; i=i+1) cooldown[i] <= 0;
+			hit_event <= 4'd0;
+			last_button <= 4'd0;
+			pos_clk <= 1'd0;
+			for (i=0; i<4; i=i+1) cooldown[i] <= cd0;
 		end else if (game_init) begin
 			// New game: clear on the system clock.
-			hit_event <= 0;
-			last_button <= 0;
-			pos_clk <= 0;
-			for (i=0; i<4; i=i+1) cooldown[i] <= 0;
+			hit_event <= 4'd0;
+			last_button <= 4'd0;
+			pos_clk <= 1'd0;
+			for (i=0; i<4; i=i+1) cooldown[i] <= cd0;
 		end else if (game_en) begin
 			pos_clk <= clk;
 			if (clk && !pos_clk) begin
 				last_button <= but2;
 				for (i=0; i<4; i=i+1) begin
-					hit_event[i] <= 0;
-					if (!mode && i>=2) begin
-						cooldown[i] <= 0;
-					end else if (cooldown[i] != 0) begin
-						cooldown[i] <= cooldown[i] - 1'b1;
+					hit_event[i] <= 1'd0;
+					if (!mode && i>=3'd2) begin
+						cooldown[i] <= cd0;
+					end else if (cooldown[i] != cd0) begin
+						cooldown[i] <= cooldown[i] - cd1;
 					end else if (but2[i] && !last_button[i]) begin
-						hit_event[i] <= 1;
-						cooldown[i] <= dbc_tim[COUNT_W-1:0];
+						hit_event[i] <= 1'd1;
+						cooldown[i] <= dbct;
 					end
 				end
 			end
