@@ -27,46 +27,43 @@ module button_detect #(
 	output reg [3:0] hit_event
 );
 	reg [3:0] last_button;
-	reg [3:0] inst [0:3];
-	reg [2:0] i;
-	reg [2:0] pro_cnt;
+	localparam COUNT_W = (dbc_tim < 1) ? 1 : $clog2(dbc_tim + 1);
+	reg [COUNT_W-1:0] cooldown [0:3];
+	integer i;
 	reg pos_clk;
 	wire [3:0] but1;
 	wire [3:0] but2;
 	flip_flop f1(f_clk,rst,button,but1);
 	flip_flop f2(f_clk,rst,but1,but2);
-	always @(posedge f_clk or negedge rst)begin
-		if (~rst||game_init)begin
-			hit_event <= 4'd0;
-			last_button <= 4'd0;
+
+	always @(posedge f_clk or negedge rst) begin
+		if (!rst) begin
+			hit_event <= 0;
+			last_button <= 0;
 			pos_clk <= 0;
-			pro_cnt <= 0;
-			if (~mode) pro_cnt <= 2'd1;
-			else pro_cnt <= 2'd3;
-			for (i=0; i<4; i=i+1) inst[i] <= dbc_tim;
-		end
-		else if (game_en)begin
+			for (i=0; i<4; i=i+1) cooldown[i] <= 0;
+		end else if (game_init) begin
+			// New game: clear on the system clock.
+			hit_event <= 0;
+			last_button <= 0;
+			pos_clk <= 0;
+			for (i=0; i<4; i=i+1) cooldown[i] <= 0;
+		end else if (game_en) begin
+			pos_clk <= clk;
 			if (clk && !pos_clk) begin
-				pos_clk<=1;
-				last_button<=but2;
-				for (i=0; i<=pro_cnt; i=i+1)begin
-					if (inst[i]==dbc_tim)begin
-						if ((but2[i]&(~last_button[i]))==1)begin
-							inst[i]<=0;
-							hit_event[i]<=1;
-						end
-						else begin
-							hit_event[i]<=0;
-						end
-					end
-					else if (inst[i]<dbc_tim)begin
-						inst[i]<=inst[i]+1;
-						hit_event[i]<=0;
+				last_button <= but2;
+				for (i=0; i<4; i=i+1) begin
+					hit_event[i] <= 0;
+					if (!mode && i>=2) begin
+						cooldown[i] <= 0;
+					end else if (cooldown[i] != 0) begin
+						cooldown[i] <= cooldown[i] - 1'b1;
+					end else if (but2[i] && !last_button[i]) begin
+						hit_event[i] <= 1;
+						cooldown[i] <= dbc_tim[COUNT_W-1:0];
 					end
 				end
-				if (~mode) hit_event[3:2]<=2'd0;
 			end
-			else if (!clk && pos_clk) pos_clk<=0;
 		end
 	end
 endmodule
