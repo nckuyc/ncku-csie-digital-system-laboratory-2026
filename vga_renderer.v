@@ -1,4 +1,6 @@
-module vga_renderer (
+module vga_renderer #(
+    parameter [24:0] JUDGE_HOLD_CLKS = 25'd20_000_000  // 50 MHz 下 400 ms
+)(
     input  wire        clk,
     input  wire        rst_n,
     input  wire [9:0]  pixel_x,
@@ -91,6 +93,11 @@ module vga_renderer (
                 lane0_time[m] <= 32'd0;
                 lane1_time[m] <= 32'd0;
             end
+        end else if (game_init) begin
+            load_step   <= 5'd0;
+            load_wait   <= 2'd0;
+            lane0_valid <= {MAX_NOTES{1'b0}};
+            lane1_valid <= {MAX_NOTES{1'b0}};
         end else begin
             if (load_wait == 2'd0) begin
                 // 階段 0：依 load_step 送出 14-bit ROM 位址
@@ -231,66 +238,64 @@ module vga_renderer (
         end
     end
 
-    // 7. 打擊判定鎖存與 400 ms 停留計時器
-    localparam [1:0] J_NONE        = 2'd0;
-    localparam [1:0] J_PERFECT     = 2'd1;
-    localparam [1:0] J_GOOD        = 2'd2;
-    localparam [1:0] J_MISS        = 2'd3;
-    localparam [9:0] JUDGE_HOLD_MS = 10'd400;
+    // 7. 打擊判定鎖存與 400 ms 停留計時器（直接用 50 MHz clk 倒數，DONE 時也能正常消失）
+    localparam [1:0] J_NONE    = 2'd0;
+    localparam [1:0] J_PERFECT = 2'd1;
+    localparam [1:0] J_GOOD    = 2'd2;
+    localparam [1:0] J_MISS    = 2'd3;
 
     wire [2:0] res0 = hit_result[2:0];
     wire [2:0] res1 = hit_result[5:3];
 
-    reg [9:0] prev_lane0_cur, prev_lane1_cur;
-    reg [1:0] judge_type;
-    reg [9:0] judge_timer_ms;
+    reg [9:0]  prev_lane0_cur, prev_lane1_cur;
+    reg [1:0]  judge_type;
+    reg [24:0] judge_cnt;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             prev_lane0_cur <= 10'd0;
             prev_lane1_cur <= 10'd0;
             judge_type     <= J_NONE;
-            judge_timer_ms <= 10'd0;
+            judge_cnt      <= 25'd0;
         end else if (game_init || state == 2'd0) begin
             // 開局或待機狀態：同步索引並清除畫面提示字
             prev_lane0_cur <= lane0_cur;
             prev_lane1_cur <= lane1_cur;
             judge_type     <= J_NONE;
-            judge_timer_ms <= 10'd0;
+            judge_cnt      <= 25'd0;
         end else begin
             prev_lane0_cur <= lane0_cur;
             prev_lane1_cur <= lane1_cur;
 
             if (lane0_cur > prev_lane0_cur) begin
-                // 左軌有新判定，依 res0 設定 judge_type 並重設 400 ms 計時器
                 if (res0 == 3'd3) begin
-                    judge_type     <= J_PERFECT;
-                    judge_timer_ms <= JUDGE_HOLD_MS;
+                    judge_type <= J_PERFECT;
+                    judge_cnt  <= JUDGE_HOLD_CLKS;
                 end else if (res0 == 3'd2 || res0 == 3'd4) begin
-                    judge_type     <= J_GOOD;
-                    judge_timer_ms <= JUDGE_HOLD_MS;
+                    judge_type <= J_GOOD;
+                    judge_cnt  <= JUDGE_HOLD_CLKS;
                 end else if (res0 == 3'd1 || res0 == 3'd5) begin
-                    judge_type     <= J_MISS;
-                    judge_timer_ms <= JUDGE_HOLD_MS;
+                    judge_type <= J_MISS;
+                    judge_cnt  <= JUDGE_HOLD_CLKS;
                 end
             end else if (lane1_cur > prev_lane1_cur) begin
-                // 右軌有新判定，依 res1 設定 judge_type 並重設 400 ms 計時器
                 if (res1 == 3'd3) begin
-                    judge_type     <= J_PERFECT;
-                    judge_timer_ms <= JUDGE_HOLD_MS;
+                    judge_type <= J_PERFECT;
+                    judge_cnt  <= JUDGE_HOLD_CLKS;
                 end else if (res1 == 3'd2 || res1 == 3'd4) begin
-                    judge_type     <= J_GOOD;
-                    judge_timer_ms <= JUDGE_HOLD_MS;
+                    judge_type <= J_GOOD;
+                    judge_cnt  <= JUDGE_HOLD_CLKS;
                 end else if (res1 == 3'd1 || res1 == 3'd5) begin
-                    judge_type     <= J_MISS;
-                    judge_timer_ms <= JUDGE_HOLD_MS;
+                    judge_type <= J_MISS;
+                    judge_cnt  <= JUDGE_HOLD_CLKS;
                 end
-            end else if (ms_tick && judge_timer_ms > 10'd0) begin
-                if (judge_timer_ms == 10'd1) begin
-                    judge_timer_ms <= 10'd0;
-                    judge_type     <= J_NONE;
+            end else if (judge_cnt > 25'd0) begin
+                // 不管在 PLAY 或 DONE，每個 clk 都會倒數，到 0 就清除文字！
+                if (judge_cnt == 25'd1) begin
+                    judge_cnt  <= 25'd0;
+                    judge_type <= J_NONE;
                 end else begin
-                    judge_timer_ms <= judge_timer_ms - 10'd1;
+                    judge_cnt  <= judge_cnt - 25'd1;
                 end
             end
         end
