@@ -13,6 +13,7 @@ module tb_vga_timing;
     initial begin
         repeat (2) @(negedge clk);
         rst_n = 1;
+        #1;  // 等待 video_on 更新後再檢查初始狀態
         // 用經過的拍數算出預期座標，包含下一幀的第一點
         for (i = 0; i <= 840000; i = i + 1) begin
             col = (i / 2) % 800;
